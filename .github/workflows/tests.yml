@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Logic tests
+        working-directory: neural-siege
+        run: node test/logic.test.js
+      - name: Engine tests
+        working-directory: neural-siege
+        run: node test/engine.test.js
+      - name: Balance sweep
+        working-directory: neural-siege
+        run: node test/balance.test.js
