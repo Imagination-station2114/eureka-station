@@ -85,9 +85,28 @@
   #tp-stats { font-family: monospace; font-size: 12px; color: #94a3b8; }
   #tower-panel .big-btn { margin: 0; padding: 6px 10px; font-size: 13px; }
   #tower-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #error-banner {
+    display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    background: #7f1d1d; color: #fecaca; padding: 10px; font: 12px monospace;
+    white-space: pre-wrap; max-height: 40vh; overflow: auto;
+  }
+  @media (max-width: 700px) {
+    #tower-bar { grid-template-columns: repeat(2, 1fr); }
+    #level-grid { grid-template-columns: repeat(2, 1fr); }
+    .hud { gap: 10px; font-size: 13px; }
+    h1 { font-size: 16px; }
+  }
 </style>
 </head>
 <body>
+  <div id="error-banner"></div>
+  <script>
+    window.addEventListener('error', function (e) {
+      var b = document.getElementById('error-banner');
+      b.textContent = 'Error: ' + e.message + ' @ line ' + e.lineno;
+      b.style.display = 'block';
+    });
+  </script>
   <header>
     <h1>NEURAL SIEGE<small>AI CORE DEFENSE GRID</small></h1>
     <div class="hud">

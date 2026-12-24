@@ -71,6 +71,13 @@
     S.time = 0;
     S.kills = 0;
     S.leaks = 0;
+    initDecor(level);
+    S.screen = 'playing';
+    showScreen(null);
+    updateHud();
+  }
+
+  function initDecor(level) {
     const rng = mulberry32(level * 1013);
     stars = Array.from({ length: 90 }, () => ({
       x: rng() * TD.CANVAS_W,
@@ -78,9 +85,6 @@
       r: rng() * 1.6 + 0.3,
       tw: rng() * Math.PI * 2,
     }));
-    S.screen = 'playing';
-    showScreen(null);
-    updateHud();
   }
 
   // --- Enemy helpers ------------------------------------------------------------
@@ -730,7 +734,7 @@
   }
 
   function render() {
-    if (S.screen === 'menu') return; // menu is DOM-only
+    if (!map) return;
     drawBackground();
     drawPath();
     drawSpawn();
@@ -746,23 +750,38 @@
   }
 
   // --- Main loop -----------------------------------------------------------------------
+  function showError(err) {
+    const banner = document.getElementById('error-banner');
+    if (banner) {
+      banner.textContent = `Error: ${err.message}\n${err.stack || ''}`;
+      banner.style.display = 'block';
+    }
+  }
+
   let last = performance.now();
   function loop(now) {
     const rawDt = Math.min(0.05, (now - last) / 1000);
     last = now;
-    if (S.screen === 'playing' && !S.paused) {
-      const dt = rawDt * S.speed;
-      // fixed sub-steps keep high speed stable
-      let remaining = dt;
-      while (remaining > 0) {
-        const step = Math.min(remaining, 0.05);
-        update(step);
-        remaining -= step;
-        if (S.screen !== 'playing') break;
+    try {
+      if (S.screen === 'playing' && !S.paused) {
+        const dt = rawDt * S.speed;
+        // fixed sub-steps keep high speed stable
+        let remaining = dt;
+        while (remaining > 0) {
+          const step = Math.min(remaining, 0.05);
+          update(step);
+          remaining -= step;
+          if (S.screen !== 'playing') break;
+        }
+        updateHud();
+      } else {
+        S.time += rawDt; // keep the menu backdrop animated
       }
-      updateHud();
+      render();
+    } catch (err) {
+      showError(err);
+      return; // stop the loop; the banner shows what went wrong
     }
-    render();
     requestAnimationFrame(loop);
   }
 
@@ -911,6 +930,10 @@
   $('btn-lost-menu').onclick = () => { S.screen = 'menu'; buildLevelSelect(); };
 
   // --- Boot ------------------------------------------------------------------------------
+  // Backdrop map so the canvas is never blank, even behind the map-select overlay.
+  map = TD.MAPS[0];
+  geom = TD.pathSegments(map.path);
+  initDecor(1);
   buildTowerBar();
   buildLevelSelect();
   requestAnimationFrame(loop);
