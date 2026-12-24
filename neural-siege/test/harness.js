@@ -3,6 +3,8 @@
 // Shared headless harness: boots the real js/game.js against a stub DOM.
 // Returns drivers to inspect the HUD and simulate clicks and frames.
 
+const fs = require('fs');
+const path = require('path');
 const TD = require('../js/levels.js');
 
 function makeClassList() {
@@ -18,6 +20,17 @@ function makeClassList() {
   };
 }
 
+const dummyCtx = new Proxy({}, {
+  get(target, prop) {
+    if (prop === 'createLinearGradient' || prop === 'createRadialGradient') {
+      return () => ({ addColorStop() {} });
+    }
+    if (prop in target) return target[prop];
+    return () => {};
+  },
+  set(target, prop, value) { target[prop] = value; return true; },
+});
+
 function makeElement(id) {
   const el = {
     id,
@@ -29,9 +42,13 @@ function makeElement(id) {
     innerHTML: '',
     className: '',
     onclick: null,
+    width: 0,
+    height: 0,
     appendChild(c) { this.children.push(c); },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     getBoundingClientRect() { return { left: 0, top: 0, width: 960, height: 600 }; },
+    getContext: () => dummyCtx,
+    querySelector: () => makeElement('stub'),
   };
   el.classList = makeClassList();
   return el;
@@ -49,19 +66,25 @@ function boot({ unlocked } = {}) {
     set(target, prop, value) { target[prop] = value; return true; },
   });
 
+  // Pre-register every element id that really exists in index.html, and make
+  // getElementById strict (null for missing ids) like a real DOM — otherwise
+  // missing-element bugs (e.g. a wrong id in game.js) pass unnoticed.
   const elements = {};
-  const $ = id => {
-    if (!elements[id]) elements[id] = makeElement(id);
-    return elements[id];
-  };
-  const canvas = $('game');
+  const $ = id => elements[id] || null;
+  const html = fs.readFileSync(path.join(__dirname, '..', 'index.html'), 'utf8');
+  for (const m of html.matchAll(/id="([^"]+)"/g)) {
+    elements[m[1]] = makeElement(m[1]);
+  }
+  const canvas = elements.game;
   canvas.getContext = () => ctx;
-  for (const id of ['screen-menu', 'screen-won', 'screen-lost']) $(id).classList.add('hidden');
+  for (const id of ['screen-menu', 'screen-won', 'screen-lost', 'tower-panel']) {
+    if (elements[id]) elements[id].classList.add('hidden');
+  }
 
   global.document = {
     getElementById: $,
     createElement: () => makeElement('dynamic'),
-    querySelectorAll: () => $('tower-bar').children,
+    querySelectorAll: () => (elements['tower-bar'] ? elements['tower-bar'].children : []),
   };
   const store = new Map();
   if (unlocked) store.set('neural-siege-unlocked', String(unlocked));

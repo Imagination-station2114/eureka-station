@@ -847,13 +847,74 @@
       btn.dataset.type = type;
       btn.style.borderColor = def.color;
       btn.innerHTML = `
+        <canvas class="tb-icon" width="56" height="56"></canvas>
         <span class="tb-key">${i + 1}</span>
         <span class="tb-name" style="color:${def.color}">${def.name}</span>
-        <span class="tb-cost">⚡${def.cost}</span>
-        <span class="tb-desc">${def.desc}</span>`;
+        <span class="tb-cost">⚡${def.cost}</span>`;
       btn.onclick = () => selectTower(type);
       bar.appendChild(btn);
+      drawTowerIcon(btn.querySelector('canvas'), type);
     });
+  }
+
+  // Graphic icon for each plot in the tower bar: colored base, barrel and a
+  // kind-specific accent, drawn on a small canvas.
+  function drawTowerIcon(iconCanvas, type) {
+    if (!iconCanvas || !iconCanvas.getContext) return;
+    const def = TD.TOWERS[type];
+    const c = iconCanvas.getContext('2d');
+    const cx = iconCanvas.width / 2;
+    const cy = iconCanvas.height / 2 + 4;
+    c.clearRect(0, 0, iconCanvas.width, iconCanvas.height);
+    c.strokeStyle = def.color;
+    c.globalAlpha = 0.5;
+    c.lineWidth = 2;
+    if (def.kind === 'slow' || def.kind === 'aoe') {
+      c.beginPath();
+      c.arc(cx, cy, 21, 0, Math.PI * 2);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    c.fillStyle = '#0f172a';
+    c.strokeStyle = def.color;
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.arc(cx, cy, 12, 0, Math.PI * 2);
+    c.fill();
+    c.stroke();
+    c.save();
+    c.translate(cx, cy);
+    c.rotate(-Math.PI / 4);
+    c.fillStyle = def.color;
+    const len = type === 'convnet' ? 24 : 18;
+    c.fillRect(0, -3, len, 6);
+    if (def.kind !== 'single' && def.kind !== 'slow') {
+      c.fillRect(3, -8, len * 0.6, 3);
+      c.fillRect(3, 5, len * 0.6, 3);
+    }
+    c.restore();
+    c.fillStyle = def.color;
+    c.beginPath();
+    c.arc(cx, cy, 4, 0, Math.PI * 2);
+    c.fill();
+    if (def.kind === 'multi') {
+      for (let i = 0; i < 3; i++) {
+        const a = (i / 3) * Math.PI * 2;
+        c.beginPath();
+        c.arc(cx + Math.cos(a) * 21, cy + Math.sin(a) * 21, 2.5, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+    if (def.kind === 'chain') {
+      c.strokeStyle = def.color;
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(cx - 24, cy - 12);
+      c.lineTo(cx - 16, cy - 20);
+      c.lineTo(cx - 9, cy - 11);
+      c.lineTo(cx - 1, cy - 21);
+      c.stroke();
+    }
   }
 
   function selectTower(type) {
@@ -915,6 +976,10 @@
   });
 
   // Buttons
+  $('btn-fullscreen').onclick = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else if (canvas.requestFullscreen) canvas.requestFullscreen();
+  };
   $('btn-upgrade').onclick = upgradeSelected;
   $('btn-sell').onclick = () => { if (S.selectedPlaced) sellTower(S.selectedPlaced); };
   $('btn-speed').onclick = () => { S.speed = S.speed === 1 ? 2 : S.speed === 2 ? 3 : 1; };
