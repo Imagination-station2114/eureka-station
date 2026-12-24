@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Neural Siege — AI Tower Defense</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: #020617; color: #e2e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    display: flex; flex-direction: column; align-items: center;
+    min-height: 100vh;
+  }
+  header {
+    width: 960px; max-width: 100%; display: flex; align-items: center;
+    gap: 18px; padding: 10px 14px; flex-wrap: wrap;
+  }
+  h1 { font-size: 20px; margin: 0; color: #22d3ee; letter-spacing: 2px; }
+  h1 small { color: #64748b; font-size: 11px; letter-spacing: 1px; display: block; }
+  .hud { display: flex; gap: 16px; font-family: monospace; font-size: 15px; margin-left: auto; align-items: center; flex-wrap: wrap; }
+  .hud button { background: #0f172a; color: #e2e8f0; border: 1px solid #334155; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-family: monospace; }
+  .hud button:hover { border-color: #22d3ee; }
+  #status { color: #fbbf24; min-width: 110px; }
+  canvas {
+    width: 960px; max-width: 100%; background: #020617;
+    border: 1px solid #164e63; border-radius: 8px; cursor: crosshair;
+  }
+  #tower-bar {
+    width: 960px; max-width: 100%; display: grid;
+    grid-template-columns: repeat(6, 1fr); gap: 8px; padding: 10px 0;
+  }
+  .tower-btn {
+    background: #0f172a; border: 2px solid #334155; border-radius: 8px;
+    color: #e2e8f0; padding: 8px; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 3px; position: relative;
+  }
+  .tower-btn:hover { background: #1e293b; }
+  .tower-btn.selected { outline: 2px solid #e2e8f0; background: #1e293b; }
+  .tower-btn.poor { opacity: 0.45; }
+  .tb-key { position: absolute; top: 4px; right: 6px; color: #64748b; font-size: 11px; font-family: monospace; }
+  .tb-name { font-weight: 700; font-size: 13px; }
+  .tb-cost { font-family: monospace; color: #fbbf24; font-size: 13px; }
+  .tb-icon { width: 56px; height: 56px; align-self: center; }
+  .tower-btn { align-items: center; text-align: center; }
+  #game:fullscreen { width: 100vw; height: 100vh; object-fit: contain; background: #020617; }
+  .help { color: #64748b; font-size: 12px; padding-bottom: 12px; text-align: center; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(2,6,23,0.92);
+    display: flex; align-items: center; justify-content: center; z-index: 10;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    background: #0f172a; border: 1px solid #164e63; border-radius: 12px;
+    padding: 28px; max-width: 860px; width: 92%; text-align: center;
+  }
+  .panel h2 { color: #22d3ee; margin-top: 0; letter-spacing: 2px; }
+  .panel p { color: #94a3b8; }
+  #level-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin: 18px 0; }
+  .level-card {
+    background: #1e293b; border: 1px solid #334155; border-radius: 8px;
+    color: #e2e8f0; padding: 10px 8px; cursor: pointer; text-align: left;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .level-card:hover { border-color: #22d3ee; }
+  .level-card.locked { opacity: 0.35; cursor: not-allowed; }
+  .lc-top { font-family: monospace; color: #22d3ee; font-size: 12px; }
+  .lc-name { font-weight: 700; font-size: 13px; }
+  .lc-stats { font-size: 10px; color: #94a3b8; font-family: monospace; }
+  .lc-badges { display: flex; gap: 4px; }
+  .badge { font-size: 9px; padding: 1px 5px; border-radius: 4px; font-family: monospace; }
+  .badge.mini { background: #4c0519; color: #fb7185; }
+  .badge.boss { background: #450a0a; color: #f87171; border: 1px solid #f87171; }
+  .big-btn {
+    background: #164e63; color: #e2e8f0; border: 1px solid #22d3ee;
+    border-radius: 8px; padding: 10px 22px; font-size: 15px; cursor: pointer; margin: 4px;
+  }
+  .big-btn:hover { background: #0e7490; }
+  #tower-panel {
+    position: fixed; top: 64px; right: 16px; z-index: 5;
+    background: #0f172a; border: 1px solid #334155; border-radius: 8px;
+    padding: 12px; width: 250px; display: flex; flex-direction: column; gap: 8px;
+  }
+  #tower-panel.hidden { display: none; }
+  #tp-name { font-weight: 700; }
+  #tp-stats { font-family: monospace; font-size: 12px; color: #94a3b8; }
+  #tower-panel .big-btn { margin: 0; padding: 6px 10px; font-size: 13px; }
+  #tower-panel button:disabled { opacity: 0.4; cursor: not-allowed; }
+  #error-banner {
+    display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    background: #7f1d1d; color: #fecaca; padding: 10px; font: 12px monospace;
+    white-space: pre-wrap; max-height: 40vh; overflow: auto;
+  }
+  @media (max-width: 700px) {
+    #tower-bar { grid-template-columns: repeat(2, 1fr); }
+    #level-grid { grid-template-columns: repeat(2, 1fr); }
+    .hud { gap: 10px; font-size: 13px; }
+    h1 { font-size: 16px; }
+  }
+</style>
+</head>
+<body>
+  <div id="error-banner"></div>
+  <script>
+    window.addEventListener('error', function (e) {
+      var b = document.getElementById('error-banner');
+      b.textContent = 'Error: ' + e.message + ' @ line ' + e.lineno;
+      b.style.display = 'block';
+    });
+  </script>
+  <header>
+    <h1>NEURAL SIEGE<small>AI CORE DEFENSE GRID</small></h1>
+    <div class="hud">
+      <span id="hud-level">—</span>
+      <span id="hud-hearts">♥ 20</span>
+      <span id="hud-compute">⚡ 300</span>
+      <span id="hud-wave">Wave 1/5</span>
+      <span id="hud-enemies">Aliens: 0</span>
+      <span id="hud-status"></span>
+      <button id="btn-speed" title="Toggle game speed (F)">1x</button>
+      <button id="btn-pause" title="Pause (Space)">⏸</button>
+      <button id="btn-fullscreen" title="Fullscreen (bigger map)">⛶</button>
+      <button id="btn-menu">Maps</button>
+    </div>
+  </header>
+
+  <canvas id="game" width="960" height="600"></canvas>
+  <div id="tower-panel" class="hidden">
+    <div id="tp-name"></div>
+    <div id="tp-stats"></div>
+    <button id="btn-upgrade" class="big-btn"></button>
+    <button id="btn-sell" class="big-btn"></button>
+  </div>
+  <div id="tower-bar"></div>
+  <div class="help">
+    Click a plot (or press 1–6), then click beside the trail to deploy · Click a deployed plot to upgrade or sell (70% back) ·
+    Space = pause · F = speed · Aliens that reach the AI CORE cost hearts: normal −1 · mini-boss −5 · boss −10
+  </div>
+
+  <div id="screen-menu" class="overlay hidden">
+    <div class="panel">
+      <h2>NEURAL SIEGE</h2>
+      <p>Alien swarms are invading the data-trail toward your AI home base.<br>
+      Deploy six kinds of AI plots along the trail and defend the core.<br>
+      The core has <b>20 hearts</b>. Every 5th map ends with a <b>boss wave</b>.</p>
+      <div id="level-grid"></div>
+    </div>
+  </div>
+
+  <div id="screen-won" class="overlay hidden">
+    <div class="panel">
+      <h2>CORE SECURED ✅</h2>
+      <p id="won-text">The invasion wave has been repelled.</p>
+      <button class="big-btn" id="btn-next">Next map →</button>
+      <button class="big-btn" id="btn-replay">Replay</button>
+      <button class="big-btn" id="btn-won-menu">Map select</button>
+    </div>
+  </div>
+
+  <div id="screen-lost" class="overlay hidden">
+    <div class="panel">
+      <h2 style="color:#f87171">CORE OVERRUN 💀</h2>
+      <p>The aliens reached the AI home base and exhausted its 20 hearts.</p>
+      <button class="big-btn" id="btn-retry">Retry map</button>
+      <button class="big-btn" id="btn-lost-menu">Map select</button>
+    </div>
+  </div>
+
+  <script src="js/levels.js?v=3"></script>
+  <script src="js/game.js?v=3"></script>
+</body>
+</html>
